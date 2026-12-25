@@ -7,29 +7,27 @@ cd "$(dirname "$0")/../.."
 app="$PWD/build/Mac Audio Share.app"
 id=io.github.saharshv.mac-audio-share
 
-launch() {
-  open -n "$app" --stdout "$1.log" --stderr "$1.log" --args -code TEST22 -startSharing YES -testClicks YES
-  sleep 5
-}
-report() {
-  echo "--- app log ($1)"; cat "$1.log"
-  sample MacAudioShare 1 -file sample.txt >/dev/null 2>&1; grep -A25 -E 'main-thread|audioshare.capture' sample.txt | head -70
-  screencapture -x "$1.png" && sips -s format jpeg -s formatOptions 40 -Z 1000 "$1.png" --out "$1.jpg" >/dev/null
-  echo "--- screenshot ($1), base64 JPEG"; base64 -i "$1.jpg"; echo "--- end"
-}
-
-echo "=== permission not granted"
-launch prompt
-report prompt
-killall MacAudioShare; sleep 1
-
-echo "=== permission granted"
 for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
   sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) VALUES ('kTCCServiceAudioCapture', '$id', 0, 2, 3, 1, 'UNUSED', 0);"
 done
 killall tccd; sudo killall tccd; sleep 1
-launch granted
+
+open -n "$app" --stdout app.log --stderr app.log --args -code TEST22 -startSharing YES -testClicks YES
+sleep 6
+if ! grep -q Capturing app.log; then
+  echo "Still waiting for permission; clicking Allow"
+  osascript -e 'tell application "System Events" to tell (first process whose name is "UserNotificationCenter") to click button "Allow" of window 1' &
+  clicker=$!
+  sleep 8
+  kill $clicker 2>/dev/null
+fi
+
 node Tests/e2e/app-smoke.js TEST22; result=$?
-report granted
+echo "--- app log"; cat app.log
+if [[ $result != 0 ]]; then
+  sample MacAudioShare 1 -file sample.txt >/dev/null 2>&1; grep -A25 'audioshare.capture' sample.txt | head -40
+fi
+screencapture -x screen.png && sips -s format jpeg -s formatOptions 40 -Z 1000 screen.png --out screen.jpg >/dev/null
+echo "--- screenshot, base64 JPEG"; base64 -i screen.jpg; echo "--- end"
 killall MacAudioShare
 exit $result
