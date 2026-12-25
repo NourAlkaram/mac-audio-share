@@ -59,7 +59,7 @@ setTimeout(() => {
     assert(Math.abs(cycles - 440) <= 2, 'the tone was distorted');
     const tail = packets.slice(loud.lastIndexOf(true) + 5);
     assert(tail.length > 50, 'the tone never stopped');
-    const echo = Math.max(...tail.flatMap(p => [...p.left].map(Math.abs)));
+    const echo = tail.flatMap(p => [...p.left]).reduce((m, x) => Math.max(m, Math.abs(x)), 0);
     console.log(`tone: loudest sample after it stopped ${echo}`);
     assert(echo < 50, 'the app is capturing its own playback');
   }
