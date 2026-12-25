@@ -73,6 +73,9 @@ struct ContentView: View {
         if let problem = model.problem {
             Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
         }
+        if model.isStarting {
+            Text("Starting. If macOS asks, allow this app to record system audio.").foregroundStyle(.secondary)
+        }
         if model.nothingHeard && !model.clicks {
             VStack(alignment: .leading, spacing: 6) {
                 Text("No sound captured yet. If something is playing, allow this app under System Audio Recording Only, then start sharing again.")

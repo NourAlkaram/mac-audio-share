@@ -17,7 +17,9 @@ struct CaptureError: LocalizedError {
 /// While the tap is being read, macOS silences the original sound. That is what lets the
 /// Mac's speakers join in time with the other devices instead of running ahead of them.
 /// If this app quits or crashes, the tap goes away and normal sound returns.
-final class SystemAudioCapture {
+///
+/// `start` and `stop` must be called from one serial queue.
+final class SystemAudioCapture: @unchecked Sendable {
     /// Settings and measurements shared with the real-time thread.
     final class Shared: Sendable {
         let delayMs = ManagedAtomic<Int>(400)
@@ -26,6 +28,8 @@ final class SystemAudioCapture {
         let heardSound = ManagedAtomic<Bool>(false)
         /// How long this Mac's output needs from being handed audio to it being audible.
         let outputLatencyMs = ManagedAtomic<Int>(0)
+        /// For diagnosis: 100 × number of input buffers + channels in the last one. 0 if never called.
+        let inputLayout = ManagedAtomic<Int>(0)
     }
 
     private let shared: Shared
@@ -80,6 +84,7 @@ final class SystemAudioCapture {
         let latencyMs = Double(Self.outputLatencyFrames(output)) * 1000 / rate
         shared.outputLatencyMs.store(Int(latencyMs.rounded(.up)), ordering: .relaxed)
         shared.heardSound.store(false, ordering: .relaxed)
+        shared.inputLayout.store(0, ordering: .relaxed)
 
         let ring = AudioRing(sampleRate: rate)
         let renderer = Renderer(ring: ring, shared: shared, latencyMs: latencyMs)
@@ -196,6 +201,7 @@ private final class Renderer: @unchecked Sendable {
     private func capture(_ list: UnsafePointer<AudioBufferList>, timeMs: Double, first: Int) {
         let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list))
         // Inputs of the output device itself, such as a headset microphone, come first; the tap is last.
+        shared.inputLayout.store(buffers.count * 100 + Int(buffers.last?.mNumberChannels ?? 0), ordering: .relaxed)
         guard let tap = buffers.last, tap.mNumberChannels == 2,
               let samples = tap.mData?.assumingMemoryBound(to: Float.self) else { return }
         let frames = min(Int(tap.mDataByteSize) / 8, maxFrames)
@@ -225,7 +231,7 @@ private final class Renderer: @unchecked Sendable {
         let delay = Double(shared.delayMs.load(ordering: .relaxed))
         let wanted = max(frames, Int((delay - latencyMs - gapMs) * ring.sampleRate / 1000))
         if lag.map({ abs($0 - wanted) > Int(ring.sampleRate / 500) }) ?? true { lag = wanted }
-        ring.read(from: captureStart - (lag ?? wanted) , frames: frames, into: scratch)
+        ring.read(from: captureStart - (lag ?? wanted), frames: frames, into: scratch)
 
         // Stereo goes to the first two channels, however the device lays them out.
         var channel = 0

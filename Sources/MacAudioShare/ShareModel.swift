@@ -7,6 +7,8 @@ import Observation
 @MainActor @Observable
 final class ShareModel {
     private(set) var isSharing = false
+    /// Capture is being set up; the first time, this lasts until the permission prompt is answered.
+    private(set) var isStarting = false
     private(set) var devices: [ConnectedDevice] = []
     private(set) var address: String?
     private(set) var code: String
@@ -33,7 +35,12 @@ final class ShareModel {
     private let server: StreamServer
     private let broadcaster: Broadcaster
     private let shared = SystemAudioCapture.Shared()
+    /// Core Audio calls can block for as long as the permission prompt is up, so they stay off the main thread.
+    private let audioQueue = DispatchQueue(label: "audioshare.capture", qos: .userInitiated)
     private var capture: SystemAudioCapture?
+    private var ring: AudioRing?
+    /// Identifies the latest start or stop, so that a slow, outdated start is ignored.
+    private var generation = 0
     private var captureRate = 0.0
     private var captureDevice = AudioObjectID(kAudioObjectUnknown)
     private var port: Int?
@@ -63,7 +70,6 @@ final class ShareModel {
             clicks = defaults.bool(forKey: "testClicks")
             applySettings()
             start()
-            if let problem { NSLog("Couldn’t start sharing: %@", problem) }
         }
     }
 
@@ -76,21 +82,26 @@ final class ShareModel {
 
     func start() {
         problem = nil
-        do {
-            try startCapture()
-            isSharing = true
-        } catch {
-            problem = error.localizedDescription
-        }
+        isSharing = true
+        startCapture()
     }
 
     func stop() {
+        generation += 1
         broadcaster.stop()
-        capture?.stop()
+        if let old = capture { audioQueue.async { old.stop() } }
         capture = nil
+        ring = nil
         isSharing = false
+        isStarting = false
         nothingHeard = false
         clicks = false
+    }
+
+    private func fail(_ message: String) {
+        stop()
+        problem = message
+        NSLog("Stopped sharing: %@", message)
     }
 
     func newCode() {
@@ -99,16 +110,38 @@ final class ShareModel {
         server.setCode(code)
     }
 
-    private func startCapture() throws {
+    private func startCapture() {
+        generation += 1
+        let current = generation
         broadcaster.stop()
-        capture?.stop()
-        capture = nil
+        let old = capture
         let new = SystemAudioCapture(shared: shared)
-        captureDevice = try SystemAudioCapture.defaultOutputDevice()
-        captureRate = Self.rate(of: captureDevice)
-        broadcaster.start(try new.start())
         capture = new
-        startedAt = Date()
+        ring = nil
+        isStarting = true
+        captureDevice = (try? SystemAudioCapture.defaultOutputDevice()) ?? AudioObjectID(kAudioObjectUnknown)
+        captureRate = Self.rate(of: captureDevice)
+        audioQueue.async {
+            old?.stop()
+            let result = Result { try new.start() }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self.captureStarted(result, generation: current) }
+            }
+        }
+    }
+
+    private func captureStarted(_ result: Result<AudioRing, Error>, generation current: Int) {
+        guard current == generation else { return }
+        isStarting = false
+        switch result {
+        case .success(let ring):
+            self.ring = ring
+            broadcaster.start(ring)
+            startedAt = Date()
+            NSLog("Capturing at %.0f Hz", ring.sampleRate)
+        case .failure(let error):
+            fail(error.localizedDescription)
+        }
     }
 
     private func applySettings() {
@@ -123,16 +156,16 @@ final class ShareModel {
         if current != devices { devices = current }
         let newAddress = Network.localAddress()
         if newAddress != address { address = newAddress }
-        guard isSharing else { return }
+        guard isSharing, !isStarting, let ring else { return }
 
         // Follow the user when they plug in headphones or switch output.
         if let device = try? SystemAudioCapture.defaultOutputDevice(),
            device != captureDevice || Self.rate(of: device) != captureRate {
-            do { try startCapture() } catch {
-                stop()
-                problem = error.localizedDescription
-                return
-            }
+            return startCapture()
+        }
+        if ring.written == 0, Date().timeIntervalSince(startedAt) > 5 {
+            NSLog("Input layout: %d", shared.inputLayout.load(ordering: .relaxed))
+            return fail("macOS isn’t delivering any sound to this app. Try starting again, or choose another sound output.")
         }
         let silent = !shared.heardSound.load(ordering: .relaxed) && Date().timeIntervalSince(startedAt) > 8
         if silent != nothingHeard { nothingHeard = silent }
