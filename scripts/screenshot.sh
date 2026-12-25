@@ -10,7 +10,8 @@ killall tccd || true
 sleep 1
 open -n "build/Mac Audio Share.app" --args -code TUNE42 -startSharing YES
 sleep 6
-node scripts/screenshot-listeners.js TUNE42 &
+# Own output file: Node makes a shared pipe non-blocking, which breaks base64 below.
+node scripts/screenshot-listeners.js TUNE42 > listeners.log 2>&1 &
 sleep 15
 afplay /System/Library/Sounds/Glass.aiff || true
 window=$(swift - <<'SWIFT'
@@ -24,6 +25,6 @@ SWIFT
 )
 screencapture -x -l "$window" app.png
 sips -g pixelWidth -g pixelHeight app.png
-echo "--- app.png"; base64 -i app.png; echo "--- end"
+echo "--- app.png"; base64 -i app.png | fold -w 120; echo "--- end"
 kill %1 || true
 killall MacAudioShare
