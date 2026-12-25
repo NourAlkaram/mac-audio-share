@@ -22,7 +22,13 @@ if ! grep -q Capturing app.log; then
   kill $clicker 2>/dev/null
 fi
 
-node Tests/e2e/app-smoke.js TEST22; result=$?
+node Tests/e2e/app-smoke.js TEST22 clicks; result=$?
+# Then real system audio, played by another process.
+killall MacAudioShare; sleep 1
+open -n "$app" --stdout app2.log --stderr app2.log --args -code TEST22 -startSharing YES
+sleep 5
+node Tests/e2e/app-smoke.js TEST22 tone || result=1
+cat app2.log >> app.log
 echo "--- app log"; cat app.log
 if [[ $result != 0 ]]; then
   sample MacAudioShare 1 -file sample.txt >/dev/null 2>&1; grep -A25 'audioshare.capture' sample.txt | head -40
