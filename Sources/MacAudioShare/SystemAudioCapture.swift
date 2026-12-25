@@ -114,7 +114,7 @@ final class SystemAudioCapture {
         if status != noErr { throw CaptureError(what, status) }
     }
 
-    private static func get<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
+    private static func get<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
                                scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, _ value: inout T) throws {
         var address = address(selector, scope)
         var size = UInt32(MemoryLayout<T>.size)
