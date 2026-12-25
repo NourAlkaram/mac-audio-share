@@ -23,8 +23,10 @@ jobs:
           path: Mac Audio Share.zip
       - name: Launch the app and check its stream
         run: Tests/e2e/app-smoke.sh
+  # On Linux because this code is portable and GitHub's Mac runners are often scarce.
   unit-tests:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
+    container: swift:6.1-noble
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
