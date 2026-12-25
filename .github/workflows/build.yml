@@ -16,6 +16,21 @@ jobs:
         with:
           name: Mac Audio Share
           path: Mac Audio Share.zip
+      - name: Launch the app and check its stream
+        run: |
+          "build/Mac Audio Share.app/Contents/MacOS/MacAudioShare" -code TEST22 -startSharing YES -testClicks YES > app.log 2>&1 &
+          sleep 6
+          result=0
+          node Tests/e2e/app-smoke.js TEST22 || result=$?
+          screencapture -x screen.png || true
+          cat app.log
+          system_profiler SPAudioDataType
+          exit $result
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot
+          path: screen.png
   unit-tests:
     runs-on: macos-15
     timeout-minutes: 30

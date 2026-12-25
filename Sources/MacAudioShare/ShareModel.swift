@@ -58,6 +58,13 @@ final class ShareModel {
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
+        // For automated tests: open "Mac Audio Share.app" --args -startSharing YES -testClicks YES
+        if defaults.bool(forKey: "startSharing") {
+            clicks = defaults.bool(forKey: "testClicks")
+            applySettings()
+            start()
+            if let problem { NSLog("Couldn’t start sharing: %@", problem) }
+        }
     }
 
     var link: String? {

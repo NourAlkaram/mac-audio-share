@@ -22,7 +22,9 @@ function startServer() {
   });
 }
 
-// TCP proxy that delays data by a random 0-60 ms each way, like busy Wi-Fi.
+// TCP proxy that behaves like busy Wi-Fi: usually a few ms, with frequent stalls of up to 150 ms.
+// A delay that is always longer in one direction can't be detected by any clock sync that
+// only has this connection to go on, so that is deliberately not simulated.
 function jitterProxy() {
   const pipe = (from, to) => {
     const queue = [];   // a single timer, so data can't overtake data
@@ -32,7 +34,7 @@ function jitterProxy() {
       if (queue.length) setTimeout(flush, Math.ceil(queue[0].due - Date.now()));
     };
     from.on('data', data => {
-      last = Math.max(last, Date.now() + Math.random() * 60);
+      last = Math.max(last, Date.now() + Math.random() * (Math.random() < 0.05 ? 150 : 4));
       queue.push({ data, due: last });
       if (queue.length === 1) setTimeout(flush, Math.ceil(last - Date.now()));
     });
