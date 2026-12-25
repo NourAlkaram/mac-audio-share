@@ -13,6 +13,9 @@ The devices only need a web browser.
 
 [**Download for macOS 14.2+**](https://github.com/Saharshv/mac-audio-share/releases/latest/download/Mac-Audio-Share.zip)
 
+<img src="docs/hero.png" width="860" alt="The Mac app showing a QR code and three connected devices marked In sync, next to two phones showing Playing in sync"><br>
+<sub>The real app, with emulated devices listening.</sub>
+
 </div>
 
 - **Everything the Mac plays**, from any app, with no audio driver to install.
