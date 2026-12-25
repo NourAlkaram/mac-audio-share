@@ -48,7 +48,9 @@ setTimeout(() => {
   console.log(`${mode}: ${packets.length} packets at ${p0.rate} Hz, timeline within ${drift.toFixed(2)} ms of steady, ${count} loud`);
   assert(drift < 5, 'unsteady timeline');
   if (mode === 'clicks') {
-    assert(count >= 7 && count <= 10, 'expected one click per second');
+    // A click can straddle two packets, so count where they begin.
+    const clicks = loud.filter((l, i) => l && !loud[i - 1]).length;
+    assert(clicks >= 7 && clicks <= 9, `expected one click per second, got ${clicks} in 8 s`);
   } else {
     assert(count > 130 && count < 170, 'expected 3 s of sound');
     const from = loud.indexOf(true);
