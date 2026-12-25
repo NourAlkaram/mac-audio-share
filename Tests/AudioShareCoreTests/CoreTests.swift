@@ -25,8 +25,24 @@ final class CoreTests: XCTestCase {
             clock.observe(frame: i * 480, timeMs: 1000 + Double(i) * 10 + (i % 2 == 0 ? 2 : -2))
         }
         XCTAssertEqual(clock.timeMs(ofFrame: 48000)!, 2000, accuracy: 0.2)
+        // One wild timestamp is ignored; a lasting change is followed.
         clock.observe(frame: 500 * 480, timeMs: 9000)
-        XCTAssertEqual(clock.timeMs(ofFrame: 500 * 480)!, 9000, accuracy: 0.001)
+        XCTAssertEqual(clock.timeMs(ofFrame: 48000)!, 2000, accuracy: 0.2)
+        for i in 500..<510 { clock.observe(frame: i * 480, timeMs: 4000 + Double(i) * 10) }
+        XCTAssertEqual(clock.timeMs(ofFrame: 510 * 480)!, 9100, accuracy: 0.001)
+    }
+
+    func testClockNeverMovesFasterThanDevicesCanFollow() {
+        var clock = StreamClock(sampleRate: 48000)
+        for i in 0..<200 { clock.observe(frame: i * 480, timeMs: Double(i) * 10) }
+        var previous = clock.timeMs(ofFrame: 0)!
+        for i in 200..<3000 {   // the audio hardware hiccups and stays 15 ms late
+            clock.observe(frame: i * 480, timeMs: Double(i) * 10 + 15)
+            let now = clock.timeMs(ofFrame: 0)!
+            XCTAssertLessThanOrEqual(abs(now - previous), 0.0101)   // 0.1% of 10 ms
+            previous = now
+        }
+        XCTAssertEqual(previous, 15, accuracy: 0.1)
     }
 
     func testClockTracksDrift() {

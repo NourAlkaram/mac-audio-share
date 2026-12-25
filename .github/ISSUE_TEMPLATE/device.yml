@@ -1,0 +1,25 @@
+name: Device report
+description: Tell us how well a device stays in sync
+labels: [device report]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device, system and browser
+      placeholder: Samsung TV 2022, built-in browser
+    validations: { required: true }
+  - type: dropdown
+    id: result
+    attributes:
+      label: With "Play test clicks" on, how did it sound?
+      options: [In sync without changes, In sync after adjusting Timing, Out of sync, No sound]
+    validations: { required: true }
+  - type: input
+    id: timing
+    attributes:
+      label: Timing setting that lined it up
+      placeholder: 120 ms earlier
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?

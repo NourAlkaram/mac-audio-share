@@ -1,0 +1,31 @@
+name: Bug report
+description: Something doesn't work, or a device is out of sync
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include what you expected instead.
+    validations: { required: true }
+  - type: input
+    id: mac
+    attributes:
+      label: Mac and macOS version
+      placeholder: MacBook Air M2, macOS 15.2
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Mac Audio Share menu › About
+  - type: input
+    id: device
+    attributes:
+      label: Listening device and browser
+      placeholder: iPhone 14, iOS 18, Safari
+  - type: input
+    id: output
+    attributes:
+      label: Where the sound comes out
+      placeholder: Built-in speaker, or a Bluetooth speaker (which one?)

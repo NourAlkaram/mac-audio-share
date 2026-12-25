@@ -1,0 +1,23 @@
+# Takes the README screenshots from the real app with several browsers listening.
+# The log holds the image as base64 as well as the artifact.
+name: Screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/screenshot*', '.github/workflows/screenshots.yml']
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/build-app.sh
+      - run: npm install --no-save playwright@1 && npx playwright install chromium
+      - run: scripts/screenshot.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: screenshots
+          path: app.png

@@ -1,9 +1,11 @@
 name: Build
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_call:
 concurrency:
-  group: ${{ github.ref }}
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -12,10 +14,10 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: scripts/build-app.sh --universal
       - run: ditto -c -k --keepParent "build/Mac Audio Share.app" "Mac Audio Share.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Mac Audio Share
           path: Mac Audio Share.zip
@@ -25,15 +27,15 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: swift test
   sync-test:
     runs-on: ubuntu-latest
     container: swift:6.1-noble
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: swift build --product audioshare-dev

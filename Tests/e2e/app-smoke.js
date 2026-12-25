@@ -38,15 +38,21 @@ ws.onmessage = e => {
 setTimeout(() => {
   assert(packets.length > 350, `only ${packets.length} packets in 8 s`);
   const [p0] = packets;
-  let drift = 0;
+  // Devices can follow the timeline inaudibly while it moves by less than 0.2%. A stalled CI
+  // machine may force one real jump; more than that is a bug.
+  let skips = 0;
   packets.forEach((p, i) => {
-    if (i) assert.strictEqual(p.first, packets[i - 1].first + p.frames, 'gap in the stream');
-    drift = Math.max(drift, Math.abs(p.playAt - p0.playAt - (p.first - p0.first) * 1000 / p.rate));
+    if (!i) return;
+    const previous = packets[i - 1], ms = previous.frames * 1000 / p.rate;
+    assert.strictEqual(p.first, previous.first + previous.frames, 'gap in the stream');
+    if (Math.abs(p.playAt - previous.playAt - ms) > ms * 0.0015) skips++;
   });
+  const last = packets[packets.length - 1];
+  const moved = last.playAt - p0.playAt - (last.first - p0.first) * 1000 / p0.rate;
   const loud = packets.map(p => Math.max(...p.left) > 5000);
   const count = loud.filter(Boolean).length;
-  console.log(`${mode}: ${packets.length} packets at ${p0.rate} Hz, timeline within ${drift.toFixed(2)} ms of steady, ${count} loud`);
-  assert(drift < 5, 'unsteady timeline');
+  console.log(`${mode}: ${packets.length} packets at ${p0.rate} Hz, timeline moved ${moved.toFixed(2)} ms with ${skips} skips, ${count} loud`);
+  assert(skips <= 1, 'unsteady timeline');
   if (mode === 'clicks') {
     // A click can straddle two packets, so count where they begin.
     const clicks = loud.filter((l, i) => l && !loud[i - 1]).length;
