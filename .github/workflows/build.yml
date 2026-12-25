@@ -1,0 +1,36 @@
+name: Build
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  mac-app:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/build-app.sh --universal
+      - run: ditto -c -k --keepParent "build/Mac Audio Share.app" "Mac Audio Share.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mac Audio Share
+          path: Mac Audio Share.zip
+  unit-tests:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+  sync-test:
+    runs-on: ubuntu-latest
+    container: swift:6.1-noble
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: swift build --product audioshare-dev
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: node Tests/e2e/sync.test.js .build/debug/audioshare-dev
